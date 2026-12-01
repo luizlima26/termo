@@ -6,36 +6,300 @@
 
 #define TAMANHO_PALAVRA 5
 #define NUMERO_TENTATIVAS 6
-#define TOTAL_PALAVRAS 150
+#define ARQUIVO_PALAVRAS "palavras.txt"
+#define ARQUIVO_SCOREBOARD "scoreboard.csv"
 
-char banco_de_palavras[TOTAL_PALAVRAS][TAMANHO_PALAVRA + 1] = {
-    "carta", "museu", "astro", "vento", "nuvem", "trapo", "balao", "cobra", "massa", "piano",
-    "lente", "limao", "navio", "pedra", "livro", "farol", "rente", "gente", "folha", "verde",
-    "morar", "telha", "nobre", "plano", "surto", "bolsa", "campo", "ferro", "troca", "vazio",
-    "tigre", "gosto", "risco", "cinto", "doido", "vapor", "chave", "norte", "forno", "brisa",
-    "ponto", "rosto", "praia", "sinal", "couro", "cesto", "soldo", "cinza", "luzia", "curva",
-    "manga", "monte", "pacto", "dente", "trevo", "puxar", "molde", "berro", "vasta", "votar",
-    "turvo", "letra", "claro", "borda", "trave", "globo", "vinho", "linha", "canal", "bravo",
-    "cegar", "turma", "jogar", "matar", "zebra", "grito", "roupa", "pular", "trama", "beijo",
-    "lutar", "nicho", "pista", "etapa", "ganho", "sonho", "canto", "medir", "girar", "meter",
-    "fundo", "horta", "passe", "troco", "carro", "livre", "junta", "rolar", "feito", "outra",
-    "mudar", "seiva", "casco", "rodar", "tarde", "ficar", "algum", "certa", "fosco", "bicho",
-    "briga", "festa", "dolar", "super", "gente", "vista", "prato", "frase", "deusa", "cosmo",
-    "suave", "trigo", "passo", "dedos", "cerca", "livra", "grade", "jovem", "chuva", "feita",
-    "rolha", "vinil", "bruto", "andar", "salto", "papel", "toldo", "ruido", "pente", "sorte",
-    "barro", "cravo", "pinho", "pagar", "limpo", "tenha", "limar", "gorro", "haste", "pedal"
-};
+typedef struct {
+    char nome[50];
+    int partidas;
+    int vitorias;
+    int derrotas;
+    int tentativas_vitorias;
+    int streak;
+} Jogador;
 
-void analisar_tentativa(char palavra[], char tentativa[]) {
+// ============================================================================
+// PERSISTÊNCIA DE DADOS: BANCO DE PALAVRAS
+// ============================================================================
+
+void criar_banco_padrao(const char *caminho) {
+    const char *padrao[150] = {
+        "carta", "museu", "astro", "vento", "nuvem", "trapo", "balao", "cobra", "massa", "piano",
+        "lente", "limao", "navio", "pedra", "livro", "farol", "rente", "gente", "folha", "verde",
+        "morar", "telha", "nobre", "plano", "surto", "bolsa", "campo", "ferro", "troca", "vazio",
+        "tigre", "gosto", "risco", "cinto", "doido", "vapor", "chave", "norte", "forno", "brisa",
+        "ponto", "rosto", "praia", "sinal", "couro", "cesto", "soldo", "cinza", "luzia", "curva",
+        "manga", "monte", "pacto", "dente", "trevo", "puxar", "molde", "berro", "vasta", "votar",
+        "turvo", "letra", "claro", "borda", "trave", "globo", "vinho", "linha", "canal", "bravo",
+        "cegar", "turma", "jogar", "matar", "zebra", "grito", "roupa", "pular", "trama", "beijo",
+        "lutar", "nicho", "pista", "etapa", "ganho", "sonho", "canto", "medir", "girar", "meter",
+        "fundo", "horta", "passe", "troco", "carro", "livre", "junta", "rolar", "feito", "outra",
+        "mudar", "seiva", "casco", "rodar", "tarde", "ficar", "algum", "certa", "fosco", "bicho",
+        "briga", "festa", "dolar", "super", "gente", "vista", "prato", "frase", "deusa", "cosmo",
+        "suave", "trigo", "passo", "dedos", "cerca", "livra", "grade", "jovem", "chuva", "feita",
+        "rolha", "vinil", "bruto", "andar", "salto", "papel", "toldo", "ruido", "pente", "sorte",
+        "barro", "cravo", "pinho", "pagar", "limpo", "tenha", "limar", "gorro", "haste", "pedal"
+    };
+
+    FILE *fp = fopen(caminho, "w");
+    if (!fp) {
+        perror("Erro ao criar arquivo padrao de palavras");
+        return;
+    }
+
+    for (int i = 0; i < 150; i++) {
+        fprintf(fp, "%s\n", padrao[i]);
+    }
+    fclose(fp);
+}
+
+char **carregar_palavras(const char *caminho, int *total_carregadas) {
+    FILE *fp = fopen(caminho, "r");
+    if (!fp) {
+        // Se o arquivo não existe na primeira execução, cria o padrão
+        criar_banco_padrao(caminho);
+        fp = fopen(caminho, "r");
+        if (!fp) {
+            *total_carregadas = 0;
+            return NULL;
+        }
+    }
+
+    int capacidade = 32;
+    int count = 0;
+    char **lista = malloc(capacidade * sizeof(char *));
+    if (!lista) {
+        fclose(fp);
+        *total_carregadas = 0;
+        return NULL;
+    }
+
+    char buffer[64];
+    while (fgets(buffer, sizeof(buffer), fp)) {
+        buffer[strcspn(buffer, "\r\n")] = '\0';
+        if (strlen(buffer) != TAMANHO_PALAVRA) {
+            continue;
+        }
+
+        if (count >= capacidade) {
+            capacidade *= 2;
+            char **temp = realloc(lista, capacidade * sizeof(char *));
+            if (!temp) {
+                break;
+            }
+            lista = temp;
+        }
+
+        lista[count] = malloc((TAMANHO_PALAVRA + 1) * sizeof(char));
+        if (!lista[count]) {
+            break;
+        }
+
+        for (int i = 0; i < TAMANHO_PALAVRA; i++) {
+            lista[count][i] = tolower((unsigned char)buffer[i]);
+        }
+        lista[count][TAMANHO_PALAVRA] = '\0';
+        count++;
+    }
+
+    fclose(fp);
+    *total_carregadas = count;
+    return lista;
+}
+
+void liberar_palavras(char **lista, int total) {
+    if (!lista) return;
+    for (int i = 0; i < total; i++) {
+        free(lista[i]);
+    }
+    free(lista);
+}
+
+// ============================================================================
+// PERSISTÊNCIA DE DADOS: SCOREBOARD (CSV)
+// ============================================================================
+
+Jogador *carregar_scoreboard(const char *caminho, int *total_jogadores) {
+    FILE *fp = fopen(caminho, "r");
+    if (!fp) {
+        // Arquivo ainda não existe (nenhuma partida jogada)
+        *total_jogadores = 0;
+        return NULL;
+    }
+
+    int capacidade = 16;
+    int count = 0;
+    Jogador *lista = malloc(capacidade * sizeof(Jogador));
+    if (!lista) {
+        fclose(fp);
+        *total_jogadores = 0;
+        return NULL;
+    }
+
+    char linha[256];
+    // Ignora cabeçalho se existir
+    if (fgets(linha, sizeof(linha), fp)) {
+        if (strncmp(linha, "nome;", 5) != 0) {
+            rewind(fp);
+        }
+    }
+
+    while (fgets(linha, sizeof(linha), fp)) {
+        linha[strcspn(linha, "\r\n")] = '\0';
+        if (strlen(linha) == 0) continue;
+
+        Jogador j;
+        if (sscanf(linha, "%49[^;];%d;%d;%d;%d;%d",
+                   j.nome, &j.partidas, &j.vitorias,
+                   &j.derrotas, &j.tentativas_vitorias, &j.streak) == 6) {
+            if (count >= capacidade) {
+                capacidade *= 2;
+                Jogador *temp = realloc(lista, capacidade * sizeof(Jogador));
+                if (!temp) break;
+                lista = temp;
+            }
+            lista[count++] = j;
+        }
+    }
+
+    fclose(fp);
+    *total_jogadores = count;
+    return lista;
+}
+
+int salvar_scoreboard(const char *caminho, const Jogador *lista, int total) {
+    FILE *fp = fopen(caminho, "w");
+    if (!fp) {
+        perror("Erro ao salvar scoreboard");
+        return 0;
+    }
+
+    fprintf(fp, "nome;partidas;vitorias;derrotas;tentativas_vitorias;streak\n");
+    for (int i = 0; i < total; i++) {
+        fprintf(fp, "%s;%d;%d;%d;%d;%d\n",
+                lista[i].nome,
+                lista[i].partidas,
+                lista[i].vitorias,
+                lista[i].derrotas,
+                lista[i].tentativas_vitorias,
+                lista[i].streak);
+    }
+
+    fclose(fp);
+    return 1;
+}
+
+void registrar_partida(const char *nome_jogador, int venceu, int tentativas) {
+    int total = 0;
+    Jogador *lista = carregar_scoreboard(ARQUIVO_SCOREBOARD, &total);
+
+    int idx = -1;
+    for (int i = 0; i < total; i++) {
+        if (strcasecmp(lista[i].nome, nome_jogador) == 0) {
+            idx = i;
+            break;
+        }
+    }
+
+    if (idx == -1) {
+        Jogador *temp = realloc(lista, (total + 1) * sizeof(Jogador));
+        if (!temp) {
+            free(lista);
+            printf("Erro de memoria ao atualizar scoreboard.\n");
+            return;
+        }
+        lista = temp;
+        idx = total;
+        total++;
+
+        strncpy(lista[idx].nome, nome_jogador, sizeof(lista[idx].nome) - 1);
+        lista[idx].nome[sizeof(lista[idx].nome) - 1] = '\0';
+        lista[idx].partidas = 0;
+        lista[idx].vitorias = 0;
+        lista[idx].derrotas = 0;
+        lista[idx].tentativas_vitorias = 0;
+        lista[idx].streak = 0;
+    }
+
+    lista[idx].partidas++;
+    if (venceu) {
+        lista[idx].vitorias++;
+        lista[idx].tentativas_vitorias += tentativas;
+        lista[idx].streak++;
+    } else {
+        lista[idx].derrotas++;
+        lista[idx].streak = 0;
+    }
+
+    if (salvar_scoreboard(ARQUIVO_SCOREBOARD, lista, total)) {
+        printf("\n[Progresso salvo em %s | Sequencia atual: %d]\n",
+               ARQUIVO_SCOREBOARD, lista[idx].streak);
+    }
+
+    free(lista);
+}
+
+int comparar_jogadores(const void *a, const void *b) {
+    const Jogador *ja = (const Jogador *)a;
+    const Jogador *jb = (const Jogador *)b;
+
+    if (jb->vitorias != ja->vitorias) {
+        return jb->vitorias - ja->vitorias;
+    }
+    double media_a = ja->vitorias > 0 ? (double)ja->tentativas_vitorias / ja->vitorias : 99.0;
+    double media_b = jb->vitorias > 0 ? (double)jb->tentativas_vitorias / jb->vitorias : 99.0;
+    if (media_a < media_b) return -1;
+    if (media_a > media_b) return 1;
+    return 0;
+}
+
+void exibir_scoreboard(void) {
+    int total = 0;
+    Jogador *lista = carregar_scoreboard(ARQUIVO_SCOREBOARD, &total);
+
+    printf("\n====================| SCOREBOARD |====================\n");
+    if (!lista || total == 0) {
+        printf("Nenhum registro encontrado. Jogue uma partida primeiro!\n");
+        printf("======================================================\n");
+        free(lista);
+        return;
+    }
+
+    qsort(lista, total, sizeof(Jogador), comparar_jogadores);
+
+    printf("%-4s %-18s %-8s %-8s %-8s %-7s\n",
+           "Pos", "Jogador", "Part.", "Vit.", "Media", "Sequencia");
+    printf("------------------------------------------------------\n");
+
+    for (int i = 0; i < total; i++) {
+        double media = lista[i].vitorias > 0
+                           ? (double)lista[i].tentativas_vitorias / lista[i].vitorias
+                           : 0.0;
+        printf("#%-3d %-18.18s %-8d %-8d %-8.2f %-7d\n",
+               i + 1,
+               lista[i].nome,
+               lista[i].partidas,
+               lista[i].vitorias,
+               media,
+               lista[i].streak);
+    }
+    printf("======================================================\n");
+
+    free(lista);
+}
+
+// ============================================================================
+// LÓGICA DO JOGO E INTERFACE
+// ============================================================================
+
+void analisar_tentativa(const char palavra[], char tentativa[]) {
     int status[TAMANHO_PALAVRA] = {0}; // 0 = vermelho, 1 = amarelo, 2 = verde
-    int usada[TAMANHO_PALAVRA] = {0};  // controla letras da palavra já contabilizadas
+    int usada[TAMANHO_PALAVRA] = {0};
 
-    // 1. Converte tudo para minúsculo primeiro
     for (int i = 0; i < TAMANHO_PALAVRA; i++) {
         tentativa[i] = tolower((unsigned char)tentativa[i]);
     }
 
-    // 2. Primeiro passo: marca os VERDES (posição exata)
     for (int i = 0; i < TAMANHO_PALAVRA; i++) {
         if (tentativa[i] == palavra[i]) {
             status[i] = 2;
@@ -43,7 +307,6 @@ void analisar_tentativa(char palavra[], char tentativa[]) {
         }
     }
 
-    // 3. Segundo passo: marca os AMARELOS (letra existe em outra posição não usada)
     for (int i = 0; i < TAMANHO_PALAVRA; i++) {
         if (status[i] == 0) {
             for (int j = 0; j < TAMANHO_PALAVRA; j++) {
@@ -56,7 +319,6 @@ void analisar_tentativa(char palavra[], char tentativa[]) {
         }
     }
 
-    // 4. Imprime o resultado colorido
     for (int i = 0; i < TAMANHO_PALAVRA; i++) {
         if (status[i] == 2) {
             printf("\033[1;32m[ %c ]\033[0m", tentativa[i]);
@@ -69,9 +331,41 @@ void analisar_tentativa(char palavra[], char tentativa[]) {
     printf("\n");
 }
 
-int main() {
+int menu_pos_tela(void) {
+    int escolha = 0;
+    do {
+        printf("\n1 - Voltar ao menu\n");
+        printf("2 - Sair do jogo\n");
+        printf("Escolha: ");
+
+        if (scanf("%d", &escolha) != 1) {
+            while (getchar() != '\n');
+            printf("Opcao invalida! Digite 1 ou 2.\n");
+            continue;
+        }
+        while (getchar() != '\n');
+
+        if (escolha == 2) {
+            return 4; // Encerra o loop principal
+        } else if (escolha != 1) {
+            printf("Opcao invalida! Digite 1 ou 2.\n");
+        }
+    } while (escolha != 1 && escolha != 2);
+
+    return 0;
+}
+
+int main(void) {
     int opcaomenu = 0;
-    srand(time(NULL)); // Inicializa o gerador aleatório apenas uma vez
+    int total_palavras = 0;
+
+    srand((unsigned int)time(NULL));
+
+    char **banco_de_palavras = carregar_palavras(ARQUIVO_PALAVRAS, &total_palavras);
+    if (!banco_de_palavras || total_palavras == 0) {
+        fprintf(stderr, "Erro critico: nao foi possivel carregar o banco de palavras.\n");
+        return 1;
+    }
 
     do {
         printf("\n    _       _ _       _       _                  \n");
@@ -86,40 +380,44 @@ int main() {
         printf("=======================|Menu|=====================\n");
         printf("|               1 - Iniciar Jogo                 |\n");
         printf("|               2 - Regras                       |\n");
-		printf("|               3 - Scoreboard                   |\n");
+        printf("|               3 - Scoreboard                   |\n");
         printf("|               4 - Sair                         |\n");
         printf("==================================================\n\n");
 
-        printf("Selecione uma opção: ");
-        // Evita loop infinito se o usuário digitar uma letra no menu
+        printf("Selecione uma opcao: ");
         if (scanf("%d", &opcaomenu) != 1) {
-            while (getchar() != '\n'); // Limpa o buffer do teclado
-            printf("Opção inválida! Digite um número de 1 a 3.\n");
+            while (getchar() != '\n');
+            printf("Opcao invalida! Digite um numero de 1 a 4.\n");
             continue;
         }
-        while (getchar() != '\n'); // Limpa o '\n' restante
+        while (getchar() != '\n');
 
         if (opcaomenu == 1) {
-			printf("\n\n==================================================\n\n");
-            struct ficha_perfil {
-                char user[50];
-            } perfil;
-
+            printf("\n\n\n\n\n\n\n==================================================\n");
+            char nome_usuario[50];
             int indice, tentativas_validas = 0, acertou = 0;
             char tentativa[50];
             char palavra_sortida[TAMANHO_PALAVRA + 1];
 
-            printf("\nDigite seu nome de usuário: ");
-            fgets(perfil.user, 50, stdin);
-            perfil.user[strcspn(perfil.user, "\n")] = '\0';
+            printf("\nDigite seu nome de usuario: ");
+            if (fgets(nome_usuario, sizeof(nome_usuario), stdin)) {
+                nome_usuario[strcspn(nome_usuario, "\r\n")] = '\0';
+            }
+            // Evita quebra no formato CSV caso o usuário digite ';' ou deixe vazio
+            for (int i = 0; nome_usuario[i] != '\0'; i++) {
+                if (nome_usuario[i] == ';') nome_usuario[i] = '_';
+            }
+            if (strlen(nome_usuario) == 0) {
+                strcpy(nome_usuario, "Anonimo");
+            }
 
-            indice = rand() % TOTAL_PALAVRAS;
+            indice = rand() % total_palavras;
             strcpy(palavra_sortida, banco_de_palavras[indice]);
 
             for (int x = 0; x < NUMERO_TENTATIVAS; x++) {
                 printf("Tentativa numero %d/6: ", x + 1);
                 scanf("%49s", tentativa);
-                while (getchar() != '\n'); // Limpa sobras caso digite com espaço
+                while (getchar() != '\n');
 
                 if (strlen(tentativa) != TAMANHO_PALAVRA) {
                     printf("A palavra deve conter exatamente 5 letras.\n");
@@ -132,95 +430,49 @@ int main() {
 
                 if (strcmp(palavra_sortida, tentativa) == 0) {
                     acertou = 1;
-                    printf("\nParabéns, acertou!!\n");
-                    printf("Nome: %s\n", perfil.user);
-                    printf("Você venceu com %d tentativas\n", tentativas_validas);
+                    printf("\nParabens, acertou!!\n");
+                    printf("Nome: %s\n", nome_usuario);
+                    printf("Voce venceu com %d tentativas\n", tentativas_validas);
                     break;
                 }
             }
 
-			if (!acertou) {
-                printf("\nVocê errou, a palavra era: %s\n", palavra_sortida);
-                printf("Boa sorte na próxima, %s :(\n", perfil.user);
+            if (!acertou) {
+                printf("\nVoce errou, a palavra era: %s\n", palavra_sortida);
+                printf("Boa sorte na proxima, %s :(\n", nome_usuario);
             }
 
-            int escolha_pos_jogo = 0;
-            do {
-                printf("1 - Voltar ao menu\n");
-                printf("2 - Sair do jogo\n");
-                printf("Escolha: ");
+            // Persiste o resultado da partida no scoreboard.csv
+            registrar_partida(nome_usuario, acertou, tentativas_validas);
 
-                if (scanf("%d", &escolha_pos_jogo) != 1) {
-                    while (getchar() != '\n');
-                    printf("Opção inválida! Digite 1 ou 2.\n");
-                    continue;
-                }
-                while (getchar() != '\n');
-
-                if (escolha_pos_jogo == 2) {
-                    opcaomenu = 3;
-                } else if (escolha_pos_jogo != 1) {
-                    printf("Opção inválida! Digite 1 ou 2.\n");
-                }
-            } while (escolha_pos_jogo != 1 && escolha_pos_jogo != 2);
+            if (menu_pos_tela() == 4) {
+                opcaomenu = 4;
+            }
 
         } else if (opcaomenu == 2) {
-			printf("\n\n==================================================\n\n");
-
-            printf("\nRegra 1: você terá 6 rodadas para tentar acertar a palavra.\n");
+            printf("\n\n\n\n\n\n\n==================================================\n");
+            printf("\nRegra 1: voce tera 6 rodadas para tentar acertar a palavra.\n");
             printf("Regra 2: letras verdes [ x ] significam: local correto, letra correta.\n");
-            printf("Regra 3: letras amarelas { x } significam: local incorreto, a letra está na palavra.\n");
-            printf("Regra 4: letras vermelhas ( x ) significam: a letra não está na palavra.\n");
+            printf("Regra 3: letras amarelas { x } significam: local incorreto, a letra esta na palavra.\n");
+            printf("Regra 4: letras vermelhas ( x ) significam: a letra nao esta na palavra.\n");
 
-			int escolha_pos_jogo = 0;
-            do {
-                printf("1 - Voltar ao menu\n");
-                printf("2 - Sair do jogo\n");
-                printf("Escolha: ");
+            if (menu_pos_tela() == 4) {
+                opcaomenu = 4;
+            }
 
-                if (scanf("%d", &escolha_pos_jogo) != 1) {
-                    while (getchar() != '\n');
-                    printf("Opção inválida! Digite 1 ou 2.\n");
-                    continue;
-                }
-                while (getchar() != '\n');
+        } else if (opcaomenu == 3) {
+            exibir_scoreboard();
 
-                if (escolha_pos_jogo == 2) {
-                    opcaomenu = 3;
-                } else if (escolha_pos_jogo != 1) {
-                    printf("Opção inválida! Digite 1 ou 2.\n");
-                }
-            } while (escolha_pos_jogo != 1 && escolha_pos_jogo != 2);
-
-		} else if (opcaomenu == 3) {
-			printf("\n\n==================================================\n\n");
-
-			printf("AINDA EM DESENVOLVIMENTO\n");
-			int escolha_pos_jogo = 0;
-            do {
-                printf("1 - Voltar ao menu\n");
-                printf("2 - Sair do jogo\n");
-                printf("Escolha: ");
-
-                if (scanf("%d", &escolha_pos_jogo) != 1) {
-                    while (getchar() != '\n');
-                    printf("Opção inválida! Digite 1 ou 2.\n");
-                    continue;
-                }
-                while (getchar() != '\n');
-
-                if (escolha_pos_jogo == 2) {
-                    opcaomenu = 3;
-                } else if (escolha_pos_jogo != 1) {
-                    printf("Opção inválida! Digite 1 ou 2.\n");
-                }
-            } while (escolha_pos_jogo != 1 && escolha_pos_jogo != 2);
+            if (menu_pos_tela() == 4) {
+                opcaomenu = 4;
+            }
 
         } else if (opcaomenu != 4) {
-            printf("Opção inválida!\n");
+            printf("Opcao invalida!\n");
         }
 
     } while (opcaomenu != 4);
 
+    liberar_palavras(banco_de_palavras, total_palavras);
     return 0;
 }
