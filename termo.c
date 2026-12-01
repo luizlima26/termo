@@ -107,6 +107,14 @@ char **carregar_palavras(const char *caminho, int *total_carregadas) {
     return lista;
 }
 
+void limpar_tela(void) {
+#ifdef _WIN32
+    system("cls");
+#else
+    system("clear");
+#endif
+}
+
 void liberar_palavras(char **lista, int total) {
     if (!lista) return;
     for (int i = 0; i < total; i++) {
@@ -368,6 +376,7 @@ int main(void) {
     }
 
     do {
+        limpar_tela();
         printf("\n    _       _ _       _       _                  \n");
         printf("   / \\   __| (_)_   _(_)_ __ | |__   ___    __ _ \n");
         printf("  / _ \\ / _` | \\ \\ / / | '_ \\| '_ \\ / _ \\  / _` |\n");
@@ -393,7 +402,8 @@ int main(void) {
         while (getchar() != '\n');
 
         if (opcaomenu == 1) {
-            printf("\n\n\n\n\n\n\n==================================================\n");
+            limpar_tela();
+            printf("\n==================================================\n");
             char nome_usuario[50];
             int indice, tentativas_validas = 0, acertou = 0;
             char tentativa[50];
@@ -403,7 +413,7 @@ int main(void) {
             if (fgets(nome_usuario, sizeof(nome_usuario), stdin)) {
                 nome_usuario[strcspn(nome_usuario, "\r\n")] = '\0';
             }
-            // Evita quebra no formato CSV caso o usuário digite ';' ou deixe vazio
+
             for (int i = 0; nome_usuario[i] != '\0'; i++) {
                 if (nome_usuario[i] == ';') nome_usuario[i] = '_';
             }
@@ -450,7 +460,8 @@ int main(void) {
             }
 
         } else if (opcaomenu == 2) {
-            printf("\n\n\n\n\n\n\n==================================================\n");
+            limpar_tela();
+            printf("\n==================================================\n");
             printf("\nRegra 1: voce tera 6 rodadas para tentar acertar a palavra.\n");
             printf("Regra 2: letras verdes [ x ] significam: local correto, letra correta.\n");
             printf("Regra 3: letras amarelas { x } significam: local incorreto, a letra esta na palavra.\n");
@@ -461,6 +472,7 @@ int main(void) {
             }
 
         } else if (opcaomenu == 3) {
+            limpar_tela();
             exibir_scoreboard();
 
             if (menu_pos_tela() == 4) {
