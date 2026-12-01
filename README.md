@@ -1,7 +1,5 @@
 # Termo (Adivinha Palavra) em C
 
-Implementação em linha de comando (CLI) do jogo de adivinhação de palavras **Termo** desenvolvida em linguagem C para o **3º Miniprojeto (MP03 — Projeto Livre com Persistência de Dados em C)** da disciplina de Introdução à Programação (UFG)
-
 ## Integrantes do Grupo
 * Luiz Henrique Lima de Oliveira
 
