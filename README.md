@@ -27,6 +27,18 @@ O objetivo do projeto é recriar a mecânica clássica de descoberta de palavras
 * **Ordenação (`qsort`):** Classificação do ranking por número de vitórias e menor média de tentativas
 
 ---
+## Estrutura dos Dados (`struct Jogador`)
+
+As estatísticas de cada perfil carregado na memória e salvo em `scoreboard.csv` são organizadas na seguinte estrutura:
+
+| Campo | Tipo | Descrição |
+|---|---|---|
+| `nome` | `char[50]` | Nome de identificação do jogador |
+| `partidas` | `int` | Total de partidas jogadas |
+| `vitorias` | `int` | Total de partidas vencidas |
+| `derrotas` | `int` | Total de partidas perdidas |
+| `tentativas_vitorias` | `int` | Soma das tentativas usadas apenas nas vitórias (usada para calcular a média) |
+| `streak` | `int` | Sequência atual de vitórias consecutivas (zerada em caso de derrota) |
 
 ## Como Funciona a Persistência de Dados
 
