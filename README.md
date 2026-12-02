@@ -4,6 +4,11 @@
 * Luiz Henrique Lima de Oliveira
 
 ---
+* **Vídeo de apresentação:** https://drive.google.com/file/d/1OiuczKQ1OQNyNbRENjwx90qY1-G2qfaq/view?usp=sharing
+---
+* **Slide:** https://drive.google.com/file/d/1KiYOlEiU2_jFi_upB5oFWEgh30l6y9uH/view?usp=sharing
+---
+
 
 ## Proposta e Funcionalidades
 
